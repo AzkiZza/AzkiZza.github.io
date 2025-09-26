@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simple Backtest Calculator</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .trade-form {
+            margin-bottom: 20px;
+        }
+        input, select, button {
+            padding: 8px;
+            margin: 5px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+        button {
+            background-color: #007bff;
+            color: white;
+            cursor: pointer;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        .trade-list {
+            margin: 20px 0;
+        }
+        .trade-item {
+            padding: 10px;
+            border-bottom: 1px solid #eee;
+            display: flex;
+            justify-content: space-between;
+        }
+        .win { background-color: #d4edda; }
+        .loss { background-color: #f8d7da; }
+        .results {
+            background-color: #e9ecef;
+            padding: 15px;
+            border-radius: 5px;
+            margin-top: 20px;
+        }
+        .delete-btn {
+            background-color: #dc3545;
+            color: white;
+            border: none;
+            padding: 3px 8px;
+            border-radius: 3px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📈 Simple Backtest Calculator</h1>
+        
+        <div class="trade-form">
+            <h3>Tambah Transaksi</h3>
+            <input type="text" id="tradeName" placeholder="Nama Pair/Asset" required>
+            <input type="number" id="entryPrice" placeholder="Harga Entry" step="0.00001" required>
+            <input type="number" id="exitPrice" placeholder="Harga Exit" step="0.00001" required>
+            <select id="positionType">
+                <option value="long">LONG</option>
+                <option value="short">SHORT</option>
+            </select>
+            <button onclick="addTrade()">Tambah Trade</button>
+        </div>
+
+        <div class="trade-list">
+            <h3>Daftar Transaksi</h3>
+            <div id="tradesContainer"></div>
+        </div>
+
+        <div class="results">
+            <h3>Hasil Backtest</h3>
+            <p>Total Trades: <span id="totalTrades">0</span></p>
+            <p>Win Trades: <span id="winTrades">0</span></p>
+            <p>Loss Trades: <span id="lossTrades">0</span></p>
+            <p><strong>Win Rate: <span id="winRate">0%</span></strong></p>
+            <p>Profit Factor: <span id="profitFactor">0</span></p>
+            <button onclick="clearAll()">Hapus Semua</button>
+        </div>
+    </div>
+
+    <script>
+        let trades = [];
+
+        function addTrade() {
+            const name = document.getElementById('tradeName').value;
+            const entry = parseFloat(document.getElementById('entryPrice').value);
+            const exit = parseFloat(document.getElementById('exitPrice').value);
+            const position = document.getElementById('positionType').value;
+
+            if (!name || !entry || !exit) {
+                alert('Isi semua field!');
+                return;
+            }
+
+            const profit = position === 'long' ? exit - entry : entry - exit;
+            const isWin = profit > 0;
+
+            const trade = {
+                id: Date.now(),
+                name,
+                entry,
+                exit,
+                position,
+                profit: profit.toFixed(5),
+                isWin
+            };
+
+            trades.push(trade);
+            updateDisplay();
+            clearForm();
+        }
+
+        function deleteTrade(id) {
+            trades = trades.filter(trade => trade.id !== id);
+            updateDisplay();
+        }
+
+        function clearForm() {
+            document.getElementById('tradeName').value = '';
+            document.getElementById('entryPrice').value = '';
+            document.getElementById('exitPrice').value = '';
+        }
+
+        function updateDisplay() {
+            const container = document.getElementById('tradesContainer');
+            container.innerHTML = '';
+
+            if (trades.length === 0) {
+                container.innerHTML = '<p>Belum ada transaksi</p>';
+            } else {
+                trades.forEach(trade => {
+                    const tradeDiv = document.createElement('div');
+                    tradeDiv.className = `trade-item ${trade.isWin ? 'win' : 'loss'}`;
+                    tradeDiv.innerHTML = `
+                        <div>
+                            <strong>${trade.name}</strong> (${trade.position.toUpperCase()})<br>
+                            Entry: ${trade.entry} | Exit: ${trade.exit}
+                        </div>
+                        <div>
+                            <strong>${trade.profit > 0 ? '+' : ''}${trade.profit}</strong>
+                            <button class="delete-btn" onclick="deleteTrade(${trade.id})">X</button>
+                        </div>
+                    `;
+                    container.appendChild(tradeDiv);
+                });
+            }
+
+            calculateResults();
+        }
+
+        function calculateResults() {
+            const totalTrades = trades.length;
+            const winTrades = trades.filter(trade => trade.isWin).length;
+            const lossTrades = totalTrades - winTrades;
+            const winRate = totalTrades > 0 ? ((winTrades / totalTrades) * 100).toFixed(2) : 0;
+
+            const totalProfit = trades.filter(trade => trade.isWin)
+                                   .reduce((sum, trade) => sum + parseFloat(trade.profit), 0);
+            const totalLoss = Math.abs(trades.filter(trade => !trade.isWin)
+                                   .reduce((sum, trade) => sum + parseFloat(trade.profit), 0));
+            
+            const profitFactor = totalLoss > 0 ? (totalProfit / totalLoss).toFixed(2) : '∞';
+
+            document.getElementById('totalTrades').textContent = totalTrades;
+            document.getElementById('winTrades').textContent = winTrades;
+            document.getElementById('lossTrades').textContent = lossTrades;
+            document.getElementById('winRate').textContent = winRate + '%';
+            document.getElementById('profitFactor').textContent = profitFactor;
+        }
+
+        function clearAll() {
+            if (confirm('Hapus semua transaksi?')) {
+                trades = [];
+                updateDisplay();
+            }
+        }
+
+        // Initialize
+        updateDisplay();
+    </script>
+</body>
+</html>
